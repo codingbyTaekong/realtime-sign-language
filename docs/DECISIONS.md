@@ -60,6 +60,31 @@
 
 ---
 
+## ADR-006: TURN 서버는 coturn + 단기 자격증명 + 별도 엔드포인트
+
+- **날짜**: 2026-05-02
+- **결정**:
+  1. **TURN 운영**: 자체 호스팅 `coturn` (오픈소스). 로컬 dev에서는 미실행, 스테이징/프로덕션에서 활성.
+  2. **자격증명**: 단기 자격증명 (REST API spec, draft-uberti-behave-turn-rest-00) — username = `<expiry>:<userId>`, password = base64(HMAC-SHA1(secret, username))
+  3. **전달**: `GET /api/ice-servers` 별도 엔드포인트로 클라이언트가 fetch
+- **이유**:
+  - **coturn**: 운영 비용 통제 가능, 풀 컨트롤. Twilio 등 SaaS는 사용량 늘면 매우 비싸짐 (분당 과금)
+  - **단기 자격증명**: 정적 자격증명은 노출 시 무한 과금 위험. 60분 만료로 노출 영향 제한.
+  - **별도 엔드포인트**: 자격증명 만료 시 클라이언트 갱신 가능, 캐시 가능, 시그널링과 분리
+- **대안**:
+  - **Twilio Network Traversal**: 즉시 사용, SLA — 비용 예측 불가
+  - **Cloudflare TURN**: 비교적 신규 서비스 — 충분한 검증 시간 필요
+  - **정적 자격증명**: 단순 — 보안 리스크
+  - **시그널링에 자격증명 임베드**: 1번에 받음 — 만료 처리 복잡
+- **리스크**:
+  - coturn 운영 부담 (인증서 갱신, 로그 모니터링)
+  - 엔드포인트가 unauthenticated이면 자격증명 도용 가능 → Phase 5에서 인증 필수
+- **현재 구현**:
+  - Phase 1: 서버 env(`TURN_URLS`/`TURN_SECRET`) + `/api/ice-servers` + 클라이언트 통합 + docker-compose `--profile turn` 옵션
+  - Phase 5: 실제 coturn 인스턴스 배포 + TLS + 모니터링
+
+---
+
 ## ADR-005: Next.js 16 + App Router
 
 - **날짜**: 2026-05-02

@@ -10,6 +10,7 @@ import { Server as IoServer } from 'socket.io'
 import type { ClientToServerEvents, ServerToClientEvents } from '@sfu-mediapipe/shared'
 import { env } from './config/env.js'
 import { logger } from './config/logger.js'
+import { iceServersRouter } from './routes/iceServers.js'
 import { createWorkerPool, getWorkerStats, shutdownWorkerPool } from './sfu/mediasoupWorker.js'
 import { roomRegistry } from './sfu/RoomRegistry.js'
 import { registerSocketHandlers } from './signaling/socketHandlers.js'
@@ -29,6 +30,8 @@ async function main(): Promise<void> {
       workers: getWorkerStats(),
     })
   })
+
+  app.use(iceServersRouter)
 
   const server: http.Server | https.Server = env.USE_TLS
     ? https.createServer(

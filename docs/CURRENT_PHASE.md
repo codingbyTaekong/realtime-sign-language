@@ -31,6 +31,9 @@
 - ✅ RoomRegistry (`src/sfu/RoomRegistry.ts`) — 룸 메모리 관리 + auto-cleanup
 - ✅ Signaling Handler (`src/signaling/socketHandlers.ts`) — 모든 ClientToServerEvents 핸들링
 - ✅ index.ts 와이어링, /health 엔드포인트 동작 확인 (Worker 12개 부팅 검증)
+- ✅ TURN 통합 (ADR-006): `/api/ice-servers` 엔드포인트 (HMAC-SHA1 단기 자격증명),
+  `IceServerConfig` shared 타입, coturn docker-compose `--profile turn`,
+  `infra/coturn/turnserver.conf` (use-auth-secret 모드)
 
 ### 클라이언트
 - ⬜ Socket 싱글톤 (`lib/socket.ts`)

@@ -1406,27 +1406,29 @@ chrome://flags/#unsafely-treat-insecure-origin-as-secure
 ## 8. Phase 1 Task 체크리스트
 
 ### 인프라
-- [ ] pnpm monorepo 초기화
-- [ ] docker-compose.yml (PostgreSQL + Redis)
-- [ ] packages/shared 타입 정의
+- [x] pnpm monorepo 초기화
+- [x] docker-compose.yml (PostgreSQL + Redis)
+- [x] packages/shared 타입 정의
 - [ ] 로컬 HTTPS 인증서 설정
 - [ ] husky + lint-staged + commitlint 도입 (`.githooks` 대체 또는 보강)
 - [ ] eslint + prettier 워크스페이스별 설정
+- [x] TURN 통합 스캐폴딩 (`/api/ice-servers` + coturn `--profile turn`) — ADR-006
 
 ### 서버
-- [ ] mediasoup Worker Pool 구현
-- [ ] Room 클래스 구현
-- [ ] Peer 클래스 구현
-- [ ] Socket.io Signaling Handler 구현
-- [ ] Prisma 스키마 + 마이그레이션
-- [ ] 서버 진입점 (index.ts)
-- [ ] 헬스체크 엔드포인트
+- [x] mediasoup Worker Pool 구현
+- [x] Room 클래스 구현
+- [x] Peer 클래스 구현
+- [x] Socket.io Signaling Handler 구현
+- [x] Prisma 스키마 + 마이그레이션
+- [x] 서버 진입점 (index.ts)
+- [x] 헬스체크 엔드포인트
+- [x] `/api/ice-servers` 엔드포인트 (TURN 단기 자격증명)
 
 ### 클라이언트
-- [ ] Next.js 16 프로젝트 초기화
+- [x] Next.js 16 프로젝트 스캐폴드
 - [ ] NextAuth.js 인증 (Google OAuth)
 - [ ] Socket 싱글톤 (lib/socket.ts)
-- [ ] useSFU 훅 구현
+- [ ] useSFU 훅 구현 (iceServers fetch + Device 초기화 포함)
 - [ ] VideoGrid 컴포넌트
 - [ ] ControlBar 컴포넌트
 - [ ] Room 페이지 (app/room/[roomId]/page.tsx)

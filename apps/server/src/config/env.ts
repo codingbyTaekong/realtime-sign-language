@@ -27,6 +27,29 @@ const schema = z.object({
     .transform((v) => v === 'true'),
   TLS_CERT: z.string().optional(),
   TLS_KEY: z.string().optional(),
+
+  // ── TURN (coturn, REST API short-term credentials) ────────────
+  // 모두 optional. 비어있으면 /api/ice-servers는 STUN만 반환 (로컬 dev OK).
+  // 프로덕션에서는 반드시 설정.
+  //
+  // 예) TURN_URLS=turn:turn.example.com:3478?transport=udp,turn:turn.example.com:443?transport=tcp
+  TURN_URLS: z
+    .string()
+    .optional()
+    .transform((v) =>
+      v
+        ? v
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [],
+    ),
+  TURN_SECRET: z.string().min(32).optional(),
+  TURN_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+  TURN_REALM: z.string().default('sfu-mediapipe'),
+
+  // 공개 STUN fallback (TURN 미설정 시에도 사용). 빈 문자열이면 비활성.
+  STUN_URLS: z.string().default('stun:stun.l.google.com:19302'),
 })
 
 const parsed = schema.safeParse(process.env)

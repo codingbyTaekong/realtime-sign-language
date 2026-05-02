@@ -32,6 +32,26 @@ services:
       timeout: 5s
       retries: 5
 
+  # TURN 서버 (NAT 통과 fallback, 프로덕션 필수).
+  # 기본 docker compose up에서는 시작 안 함 — 명시적으로 활성:
+  #   docker compose --profile turn up -d coturn
+  # 로컬 개발 시 보통 불필요 (mediasoup + 127.0.0.1로 충분).
+  coturn:
+    image: coturn/coturn:latest
+    container_name: sfu-coturn
+    restart: unless-stopped
+    profiles: ['turn']
+    # macOS Docker는 host network 제한이 있어 포트 매핑 사용.
+    # 프로덕션(Linux)은 network_mode: host로 변경 권장 (relay 포트 풀 전체 노출).
+    ports:
+      - '3478:3478/udp'
+      - '3478:3478/tcp'
+      - '5349:5349/udp'
+      - '5349:5349/tcp'
+      - '49160-49200:49160-49200/udp'
+    volumes:
+      - ./infra/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+
 volumes:
   postgres_data:
   redis_data:
