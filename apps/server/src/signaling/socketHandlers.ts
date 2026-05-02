@@ -38,30 +38,37 @@ export function registerSocketHandlers(io: IoServer): void {
   io.on('connection', (socket: AppSocket) => {
     logger.info({ socketId: socket.id }, 'socket connected')
 
-    // ── 1. 룸 참여 ────────────────────────────────────────────
+    // ── 1. 룸 참여 (idempotent) ──────────────────────────────
+    // 같은 socket이 같은 룸에 재진입 요청 시 에러 대신 현재 상태 반환.
+    // React StrictMode 이중 마운트 / 일시적 재연결에서 안전.
     socket.on('room:join', async ({ roomId, displayName }, cb) => {
       try {
         const room = await roomRegistry.getOrCreate(roomId)
 
-        if (room.getPeer(socket.id)) {
-          return cb('already in room')
+        let peer = room.getPeer(socket.id)
+        if (peer) {
+          logger.warn(
+            { roomId, peerId: peer.id, displayName },
+            'idempotent rejoin (peer already in room)',
+          )
+        } else {
+          peer = new Peer(socket.id, displayName, socket)
+          room.addPeer(peer)
+
+          ;(socket.data as SocketData).roomId = roomId
+          await socket.join(roomId)
+
+          // 기존 참여자들에게 새 참여자 알림 (idempotent rejoin은 알림 없음).
+          room.broadcastExcept(peer.id, 'peer:joined', peer.toInfo())
+
+          logger.info({ roomId, peerId: peer.id, displayName }, 'peer joined')
         }
-
-        const peer = new Peer(socket.id, displayName, socket)
-        room.addPeer(peer)
-
-        ;(socket.data as SocketData).roomId = roomId
-        await socket.join(roomId)
 
         const info = room.toInfo()
         // 본인 정보를 응답에서 제외 (클라이언트가 자기 자신은 알고 있음).
         const peersExceptSelf = info.peers.filter((p) => p.id !== peer.id)
 
-        // 기존 참여자들에게 새 참여자 알림.
-        room.broadcastExcept(peer.id, 'peer:joined', peer.toInfo())
-
         cb(null, { ...info, peers: peersExceptSelf })
-        logger.info({ roomId, peerId: peer.id, displayName }, 'peer joined')
       } catch (err) {
         cb(handleError(err, 'room:join'))
       }
@@ -75,10 +82,22 @@ export function registerSocketHandlers(io: IoServer): void {
     })
 
     // ── 3. Transport 생성 ────────────────────────────────────
+    // 같은 direction의 기존 transport는 close (재연결 / StrictMode 대응).
     socket.on('transport:create', async ({ direction }, cb) => {
       try {
         const ctx = getContext(socket)
         if (!ctx) return cb('not in room')
+
+        // 기존 transport 정리
+        const existing =
+          direction === 'send' ? ctx.peer.getSendTransport() : ctx.peer.getRecvTransport()
+        if (existing) {
+          logger.warn(
+            { peerId: ctx.peer.id, direction, transportId: existing.id },
+            'closing stale transport before creating new one',
+          )
+          existing.close()
+        }
 
         const transport = await ctx.room.createWebRtcTransport()
 

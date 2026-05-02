@@ -6,20 +6,20 @@ import { logger } from '../config/logger.js'
 // ── Codec 설정 (mediasoup Router에 사용) ─────────────────────────
 // VP8/VP9/H264 + Opus.
 // 변경 시 클라이언트 mediasoup-client의 Device.load와 호환성 확인 필수.
-// preferredPayloadType은 mediasoup이 런타임에 자동 할당하지만 TS 3.15+ 타입은 필수로 요구.
-// 명시적 값으로 표준 WebRTC dynamic 범위(96–127)에서 부여한다.
-export const MEDIA_CODECS: mediasoup.types.RtpCodecCapability[] = [
+// RouterOptions.mediaCodecs 의 정확한 타입은 RouterRtpCodecCapability[].
+// preferredPayloadType이 선택 필드이며 mediasoup이 자동 할당.
+// 명시값을 넣으면 자동 추가되는 rtx 코덱 PT와 충돌하여 런타임 에러
+// ("duplicated codec.preferredPayloadType") 발생 가능 → 비워둔다.
+export const MEDIA_CODECS: mediasoup.types.RouterRtpCodecCapability[] = [
   {
     kind: 'audio',
     mimeType: 'audio/opus',
-    preferredPayloadType: 100,
     clockRate: 48000,
     channels: 2,
   },
   {
     kind: 'video',
     mimeType: 'video/VP8',
-    preferredPayloadType: 101,
     clockRate: 90000,
     parameters: {
       'x-google-start-bitrate': 1000,
@@ -28,7 +28,6 @@ export const MEDIA_CODECS: mediasoup.types.RtpCodecCapability[] = [
   {
     kind: 'video',
     mimeType: 'video/VP9',
-    preferredPayloadType: 102,
     clockRate: 90000,
     parameters: {
       'profile-id': 2,
@@ -38,7 +37,6 @@ export const MEDIA_CODECS: mediasoup.types.RtpCodecCapability[] = [
   {
     kind: 'video',
     mimeType: 'video/h264',
-    preferredPayloadType: 103,
     clockRate: 90000,
     parameters: {
       'packetization-mode': 1,
