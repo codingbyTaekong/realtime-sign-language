@@ -1,8 +1,10 @@
 #!/bin/bash
 # pre-commit hook — secret detection + basic sanity checks on staged files.
 # Activate once with:  git config core.hooksPath .githooks
-
-set -e
+#
+# NOTE: do not use `set -e` — many checks rely on grep returning non-zero
+# (no match) which is the success path for us. Instead we track FAILED=1
+# explicitly and exit 1 only at the end if any check failed.
 
 # Get list of staged files (added, copied, modified — exclude deleted)
 STAGED=$(git diff --cached --name-only --diff-filter=ACM)
