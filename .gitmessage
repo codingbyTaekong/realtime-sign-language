@@ -1,0 +1,23 @@
+# <type>(<scope>): <subject>          ← 70자 미만, 소문자 시작, 명령형, 마침표 없음
+#
+# <body>
+# - WHY를 적는다 (WHAT은 diff로 충분)
+# - 72자 wrap
+#
+# <footer>
+# - BREAKING CHANGE: ...
+# - Closes #N / Refs #N
+# - Co-Authored-By: ...
+#
+# ── type ──
+#   feat fix refactor perf docs style test chore ci build revert
+#
+# ── scope (선택) ──
+#   sfu signaling signlang recording whiteboard docshare
+#   auth web server shared ui infra db
+#
+# ── 예시 ──
+#   feat(sfu): add Worker pool with round-robin assignment
+#   fix(signaling): emit ack on transport:connect failure
+#   docs(phase1): mark mediasoup worker pool task complete
+#   chore(infra): pin mediasoup to 3.14.x

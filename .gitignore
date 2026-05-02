@@ -1,0 +1,70 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.yarn/
+
+# Build outputs
+dist/
+build/
+out/
+.next/
+.turbo/
+*.tsbuildinfo
+
+# Environment files (never commit secrets)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# IDE / Editor
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.example.json
+.idea/
+*.swp
+*.swo
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Test coverage
+coverage/
+.nyc_output/
+*.lcov
+
+# TLS certificates (local dev — never commit private keys)
+apps/server/certs/
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+!packages/shared/**/*.example.*
+
+# Recordings (local development)
+recordings/
+*.mp4
+*.webm
+
+# Temporary files
+.tmp/
+.cache/
+.parcel-cache/
+
+# Prisma
+*.db
+*.db-journal
+
+# Claude Code (per-developer overrides only)
+.claude/settings.local.json

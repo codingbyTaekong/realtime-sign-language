@@ -1,0 +1,66 @@
+#!/bin/bash
+# commit-msg hook — validates Conventional Commits format.
+# Activate once with:  git config core.hooksPath .githooks
+
+MSG_FILE="$1"
+[ -z "$MSG_FILE" ] && exit 0
+
+# Read the first non-comment, non-empty line as the subject
+SUBJECT=$(grep -v '^[[:space:]]*#' "$MSG_FILE" | sed '/^[[:space:]]*$/d' | head -1)
+
+# Allow merge / revert / fixup / squash commits without strict validation
+if printf '%s' "$SUBJECT" | grep -qE '^(Merge|Revert|fixup!|squash!|amend!) '; then
+  exit 0
+fi
+
+# Conventional Commits format
+TYPES='feat|fix|refactor|perf|docs|style|test|chore|ci|build|revert'
+PATTERN="^(${TYPES})(\([a-z][a-z0-9-]*\))?(!)?: [a-z가-힣].{1,}$"
+
+if ! printf '%s' "$SUBJECT" | grep -qE "$PATTERN"; then
+  cat >&2 <<'EOF'
+✗ Invalid commit message format.
+
+Expected:
+    <type>(<scope>): <subject>
+
+Examples:
+    feat(sfu): add Worker pool with round-robin assignment
+    fix(signaling): emit ack on transport:connect failure
+    docs: update phase 1 checklist
+    chore(infra): pin mediasoup to 3.14.x
+
+Rules:
+    type     : feat|fix|refactor|perf|docs|style|test|chore|ci|build|revert
+    scope    : optional, lowercase (sfu, signaling, signlang, web, server, ...)
+    subject  : lowercase start, imperative mood, no trailing period
+    length   : subject under 70 chars total
+
+See: .claude/rules/git-commits.md
+EOF
+  exit 1
+fi
+
+# Length check (header line ≤ 70)
+LEN=$(printf '%s' "$SUBJECT" | awk '{print length}')
+if [ "$LEN" -gt 70 ]; then
+  echo "✗ Commit subject is $LEN chars (max 70)." >&2
+  echo "  Move details to the body below the subject." >&2
+  exit 1
+fi
+
+# Block low-quality subjects
+SUBJECT_TEXT=$(printf '%s' "$SUBJECT" | sed -E 's/^[^:]+: //')
+if printf '%s' "$SUBJECT_TEXT" | grep -qiE '^(wip|tmp|temp|fix|asdf|test|update|change)$'; then
+  echo "✗ Low-quality commit subject: '$SUBJECT_TEXT'" >&2
+  echo "  Be specific about what changed and why." >&2
+  exit 1
+fi
+
+# Trailing period
+if printf '%s' "$SUBJECT" | grep -qE '\.$'; then
+  echo "✗ Commit subject must not end with a period." >&2
+  exit 1
+fi
+
+exit 0

@@ -1,0 +1,77 @@
+#!/bin/bash
+# pre-commit hook — secret detection + basic sanity checks on staged files.
+# Activate once with:  git config core.hooksPath .githooks
+
+set -e
+
+# Get list of staged files (added, copied, modified — exclude deleted)
+STAGED=$(git diff --cached --name-only --diff-filter=ACM)
+[ -z "$STAGED" ] && exit 0
+
+FAILED=0
+
+# ── 1. Secret detection ────────────────────────────────────────
+# Patterns that strongly indicate leaked credentials
+SECRET_PATTERNS='sk-[A-Za-z0-9]{20,}|sk-proj-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{35}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|ghs_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----'
+
+for FILE in $STAGED; do
+  # Skip binary files
+  if file "$FILE" 2>/dev/null | grep -q 'binary'; then
+    continue
+  fi
+
+  # Skip files that legitimately contain example secrets
+  if printf '%s' "$FILE" | grep -qE '\.(example|sample|template)$|\.example\.|/examples?/'; then
+    continue
+  fi
+
+  # Check staged content (not working tree) for secrets
+  STAGED_DIFF=$(git diff --cached -- "$FILE" 2>/dev/null | grep '^+' | grep -v '^+++')
+
+  if printf '%s' "$STAGED_DIFF" | grep -qE "$SECRET_PATTERNS"; then
+    echo "✗ Potential secret detected in $FILE" >&2
+    printf '%s' "$STAGED_DIFF" | grep -nE "$SECRET_PATTERNS" | head -3 >&2
+    FAILED=1
+  fi
+done
+
+# ── 2. .env files staged (warn loudly) ────────────────────────
+ENV_FILES=$(printf '%s' "$STAGED" | grep -E '(^|/)\.env(\.|$)' | grep -vE '\.example$|\.template$' || true)
+if [ -n "$ENV_FILES" ]; then
+  echo "✗ .env file staged (excluding .env.example):" >&2
+  printf '%s\n' "$ENV_FILES" >&2
+  echo "  These should never be committed. Remove from index:" >&2
+  echo "    git rm --cached <file>" >&2
+  FAILED=1
+fi
+
+# ── 3. Forbid commits to main directly (skip if HEAD is unborn) ─
+if git rev-parse --verify HEAD >/dev/null 2>&1; then
+  BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')
+  if [ "$BRANCH" = "main" ] || [ "$BRANCH" = "master" ]; then
+    echo "✗ Direct commits to '$BRANCH' branch are not allowed." >&2
+    echo "  Create a feature branch:" >&2
+    echo "    git checkout -b phase1/<feature>" >&2
+    FAILED=1
+  fi
+fi
+
+# ── 4. Large file detection (>5MB) ─────────────────────────────
+for FILE in $STAGED; do
+  if [ -f "$FILE" ]; then
+    SIZE=$(wc -c < "$FILE" | tr -d ' ')
+    if [ "$SIZE" -gt 5242880 ]; then
+      echo "✗ Large file staged: $FILE ($((SIZE / 1024 / 1024))MB)" >&2
+      echo "  Consider Git LFS or storing in S3 instead." >&2
+      FAILED=1
+    fi
+  fi
+done
+
+if [ "$FAILED" -eq 1 ]; then
+  echo "" >&2
+  echo "Pre-commit checks failed. Fix issues above and re-stage." >&2
+  exit 1
+fi
+
+exit 0

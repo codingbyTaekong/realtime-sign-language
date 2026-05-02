@@ -1,0 +1,14 @@
+node_modules
+.next
+.turbo
+dist
+build
+out
+coverage
+*.tsbuildinfo
+pnpm-lock.yaml
+.pnpm-store
+recordings
+apps/server/certs
+*.pem
+*.key
