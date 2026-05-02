@@ -51,7 +51,27 @@
 ### 검증
 - ✅ 타입체크 전 워크스페이스 통과
 - ✅ /room/demo 200 OK (Lobby 정상 렌더)
-- ⬜ 2탭 N:M 영상통화 (사용자 브라우저 테스트 필요)
+- ✅ 2탭 N:M 영상통화 정상 동작 (Chrome 검증 완료)
+- ✅ 마이크/카메라 토글 양방향 동기화
+- ✅ 참여/퇴장 이벤트 정상
+
+## Phase 1 완료 ✓
+
+브랜치: `phase1/init-monorepo` (총 7커밋)
+- 모노레포 / 규칙 / hooks / git 컨벤션
+- mediasoup Worker pool / Room / Peer / Signaling
+- TURN ice-servers 엔드포인트 + coturn 프로파일
+- 클라이언트 useSFU + VideoGrid / ControlBar / Lobby / RoomClient
+- 디버깅 픽스 3건 (codec PT, signaling 멱등화, StrictMode race)
+
+## 다음 Phase 2 — 수화 번역
+
+준비 작업:
+- `OPENAI_API_KEY` 발급 + `apps/server/.env` 등록
+- MediaPipe Holistic WASM 의존성 결정 (브라우저 vs 서버)
+- 서버 OpenAI Realtime 릴레이 모듈 설계 (`src/signlang/`)
+- 클라이언트 landmark 전송 hook (`apps/web/hooks/useSignLang.ts`)
+- 자막 오버레이 컴포넌트
 
 ## 다음 작업
 

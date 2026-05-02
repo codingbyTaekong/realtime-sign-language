@@ -27,10 +27,33 @@ export function VideoTile({
 
   useEffect(() => {
     const el = videoRef.current
-    if (el && stream) {
+    if (!el || !stream) return
+
+    // 같은 stream이면 재할당 스킵 (StrictMode 이중 실행 시 play() interrupt 방지)
+    if (el.srcObject !== stream) {
       el.srcObject = stream
+
+      const tracks = stream.getTracks()
+      console.log(
+        `[VideoTile:${displayName}] srcObject set — tracks:`,
+        tracks.map(
+          (t) => `${t.kind}(enabled=${t.enabled},muted=${t.muted},readyState=${t.readyState})`,
+        ),
+      )
     }
-  }, [stream])
+
+    // 명시적 play() — Chrome/Safari autoplay 정책 차단 우회.
+    el.play().catch((err: Error) => {
+      // AbortError는 StrictMode cleanup이 일으키는 정상 케이스 — 다음 effect에서 재시도됨.
+      if (err.name === 'AbortError') return
+      console.warn(`[VideoTile:${displayName}] play() rejected:`, err.message)
+    })
+
+    // 주의: cleanup에서 srcObject=null 하지 않음.
+    // null 설정 시 진행 중인 play()가 'interrupted by a new load request'로 reject되고,
+    // StrictMode 이중 실행이나 stream 객체 동일 참조 재마운트에서 재생이 끊김.
+    // 트랙 자체는 useSFU.leave()에서 track.stop() 호출하므로 별도 srcObject 정리 불필요.
+  }, [stream, displayName])
 
   const initial = displayName.trim().charAt(0).toUpperCase() || '?'
 

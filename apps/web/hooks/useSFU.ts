@@ -57,8 +57,11 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
   // peerId → displayName 매핑 (peer:producer:new 이벤트에서 이름 조회용)
   const peerNamesRef = useRef<Map<string, string>>(new Map())
 
-  // 이중 마운트 (React Strict Mode) 가드
-  const initStartedRef = useRef(false)
+  // 세션 카운터: join() 매 호출마다 ++로 식별자 부여.
+  // leave()도 ++ 하여 in-flight join 체인이 isStale()을 통해 자기 자신이
+  // 더 이상 활성 세션이 아님을 감지하고 조용히 bail.
+  // React StrictMode 이중 마운트가 사이드 이펙트 두 번 일으키는 것 방지.
+  const sessionRef = useRef(0)
 
   // ── 헬퍼: peer의 producer를 consume ──────────────────────────
   const consumeProducer = useCallback(
@@ -121,8 +124,11 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
 
   // ── 메인 join 시퀀스 ─────────────────────────────────────────
   const join = useCallback(async (): Promise<void> => {
-    if (initStartedRef.current) return
-    initStartedRef.current = true
+    // 이 join 호출의 세션 식별자 캡쳐. 이후 await마다 sessionRef와 비교해
+    // 자기 자신이 더 이상 active 세션이 아니면 (= leave 또는 재호출 발생)
+    // 모든 사이드 이펙트 스킵하고 조용히 종료.
+    const mySession = ++sessionRef.current
+    const isStale = (): boolean => mySession !== sessionRef.current
 
     setStatus('connecting')
     setError(null)
@@ -142,10 +148,15 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
           sampleRate: 48000,
         },
       })
+      if (isStale()) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
       setLocalStream(stream)
 
       // 2. iceServers fetch (TURN 단기 자격증명 포함)
       const { iceServers } = await fetchIceServers()
+      if (isStale()) return
 
       // 3. socket 연결
       if (!socket.connected) {
@@ -162,24 +173,29 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
           socket.once('connect', onConnect)
           socket.once('connect_error', onError)
         })
+        if (isStale()) return
       }
 
       // 4. 룸 참여 → 기존 참여자 목록 수신
       const roomInfo = await emitWithAck('room:join', { roomId, displayName })
+      if (isStale()) return
       for (const peer of roomInfo.peers) {
         peerNamesRef.current.set(peer.id, peer.displayName)
       }
 
       // 5. Router RTP capabilities → Device 초기화
       const routerCapabilities = await emitWithAck('router:capabilities')
+      if (isStale()) return
       const device = new mediasoupClient.Device()
       await device.load({
         routerRtpCapabilities: routerCapabilities as mediasoupClient.types.RtpCapabilities,
       })
+      if (isStale()) return
       deviceRef.current = device
 
       // 6. SendTransport 생성 + 이벤트 핸들러
       const sendOptions = await emitWithAck('transport:create', { direction: 'send' })
+      if (isStale()) return
       const sendTransport = device.createSendTransport({
         id: sendOptions.id,
         iceParameters: sendOptions.iceParameters as mediasoupClient.types.IceParameters,
@@ -198,6 +214,10 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
           .catch((e: Error) => errback(e))
       })
 
+      sendTransport.on('connectionstatechange', (state) => {
+        console.log(`[useSFU] sendTransport state: ${state}`)
+      })
+
       sendTransport.on('produce', ({ kind, rtpParameters, appData }, cb, errback) => {
         emitWithAck('producer:create', {
           transportId: sendTransport.id,
@@ -211,6 +231,10 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
 
       // 7. RecvTransport 생성
       const recvOptions = await emitWithAck('transport:create', { direction: 'recv' })
+      if (isStale()) {
+        sendTransport.close()
+        return
+      }
       const recvTransport = device.createRecvTransport({
         id: recvOptions.id,
         iceParameters: recvOptions.iceParameters as mediasoupClient.types.IceParameters,
@@ -229,12 +253,20 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
           .catch((e: Error) => errback(e))
       })
 
+      recvTransport.on('connectionstatechange', (state) => {
+        console.log(`[useSFU] recvTransport state: ${state}`)
+      })
+
       // 8. 로컬 스트림 produce (Simulcast for video)
       const audioTrack = stream.getAudioTracks()[0]
       const videoTrack = stream.getVideoTracks()[0]
 
       if (audioTrack) {
         const audioProducer = await sendTransport.produce({ track: audioTrack })
+        if (isStale()) {
+          audioProducer.close()
+          return
+        }
         audioProducerRef.current = audioProducer
       }
 
@@ -244,6 +276,10 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
           encodings: VIDEO_ENCODINGS,
           codecOptions: { videoGoogleStartBitrate: 1000 },
         })
+        if (isStale()) {
+          videoProducer.close()
+          return
+        }
         videoProducerRef.current = videoProducer
       }
 
@@ -251,11 +287,14 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
       for (const peer of roomInfo.peers) {
         for (const producerInfo of peer.producers) {
           await consumeProducer(peer.id, producerInfo)
+          if (isStale()) return
         }
       }
 
+      if (isStale()) return
       setStatus('connected')
     } catch (err) {
+      if (isStale()) return // stale session 에러는 무시
       console.error('[useSFU] join failed:', err)
       setError(err instanceof Error ? err.message : String(err))
       setStatus('error')
@@ -264,6 +303,9 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
 
   // ── 나가기 / 정리 ────────────────────────────────────────────
   const leave = useCallback((): void => {
+    // in-flight join 무효화. 이후 그 체인의 isStale()이 true 반환 → 사이드 이펙트 차단.
+    sessionRef.current++
+
     audioProducerRef.current?.close()
     videoProducerRef.current?.close()
     audioProducerRef.current = null
@@ -292,7 +334,6 @@ export function useSFU(roomId: string, displayName: string): UseSFUResult {
     }
 
     setStatus('idle')
-    initStartedRef.current = false
   }, [])
 
   // ── 마이크 / 카메라 토글 ─────────────────────────────────────
