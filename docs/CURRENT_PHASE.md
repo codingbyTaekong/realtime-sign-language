@@ -36,15 +36,22 @@
   `infra/coturn/turnserver.conf` (use-auth-secret 모드)
 
 ### 클라이언트
-- ⬜ Socket 싱글톤 (`lib/socket.ts`)
-- ⬜ useSFU 훅 (`hooks/useSFU.ts`)
-- ⬜ VideoGrid / ControlBar / Room 페이지
-- ⬜ NextAuth 인증
+- ✅ Socket 싱글톤 (`lib/socket.ts`) — typed Socket + Promise 기반 ack helper
+- ✅ iceServers 헬퍼 (`lib/iceServers.ts`) — TTL 캐시 포함
+- ✅ useSFU 훅 (`hooks/useSFU.ts`) — Device + 양방향 transport + Simulcast produce + 동적 consume + peer 이름 추적
+- ✅ VideoTile / VideoGrid / ControlBar / Lobby / RoomClient
+- ✅ Room 페이지 (`app/room/[roomId]/page.tsx`) — Next.js 16 비동기 params
+- ⬜ NextAuth 인증 (현재는 임시 Lobby에서 displayName 입력)
 
 ### 인프라 마무리
-- ⬜ mkcert 로컬 HTTPS 인증서
-- ⬜ Prisma 마이그레이션 (Postgres up 후)
+- ⬜ mkcert 로컬 HTTPS 인증서 (localhost는 보안 컨텍스트라 HTTP로도 getUserMedia 동작)
+- ✅ Prisma 마이그레이션 (init 적용 완료)
 - ⬜ husky + lint-staged + commitlint (선택)
+
+### 검증
+- ✅ 타입체크 전 워크스페이스 통과
+- ✅ /room/demo 200 OK (Lobby 정상 렌더)
+- ⬜ 2탭 N:M 영상통화 (사용자 브라우저 테스트 필요)
 
 ## 다음 작업
 
