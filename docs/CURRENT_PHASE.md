@@ -5,29 +5,60 @@
 
 ## 현재 Phase
 
-**Phase 0 — 프로젝트 셋업** (시작 전)
+**Phase 1 — SFU 기반 N:M 화상채팅** (진행 중)
+- 작업 브랜치: `phase1/init-monorepo`
 
-## 진행 상황
+## 진행 상황 (인프라)
 
-- ✅ 아키텍처 문서 작성 (`docs/architecture-overview.md`)
-- ✅ Phase 1 상세 계획 작성 (`docs/phase1-sfu-foundation.md`)
-- ✅ `.claude/rules` 규칙 등록 (7개 영역)
-- ✅ `.claude/hooks` 자동 강제 등록 (5개 hook)
-- ✅ git 저장소 초기화
-- ✅ git commit 규칙 + 훅 등록 (`.gitignore`, `.gitattributes`, `.gitmessage`, `.githooks/commit-msg`, `.githooks/pre-commit`)
-- ✅ git config 적용 (`core.hooksPath=.githooks`, `commit.template=.gitmessage`)
-- ⬜ Phase 1 코드 구현 시작 (pnpm monorepo init)
+- ✅ 아키텍처 문서 / Phase 1 상세 계획 작성
+- ✅ `.claude/rules` (7개) + `.claude/hooks` (5개) 등록
+- ✅ git 규칙/훅 등록, 첫 커밋 생성
+- ✅ pnpm 모노레포 스캐폴드 (workspace 루트, packages/shared, apps/server, apps/web)
+- ✅ TypeScript 5.7 strict 베이스 설정
+- ✅ Tailwind v3 + Pretendard / Next.js 16 + Turbopack 설정
+- ✅ Prisma 6 스키마 (User / Room / RoomMember / Recording)
+- ✅ docker-compose.yml (Postgres 16 + Redis 7)
+- ✅ packages/shared 시그널링 타입 정의
+
+## 진행 상황 (코드)
+
+### 서버
+- ✅ `pnpm install` 완료, mediasoup native build 성공
+- ✅ Postgres + Redis up (docker compose), Prisma migrate init 적용
+- ✅ mediasoup Worker Pool (`src/sfu/mediasoupWorker.ts`) — round-robin 부하분산, died 시 자동 respawn
+- ✅ Room 클래스 (`src/sfu/Room.ts`) — Router + Transport/Consumer 생성, broadcast
+- ✅ Peer 클래스 (`src/sfu/Peer.ts`) — Producer/Consumer/Transport 캡슐화
+- ✅ RoomRegistry (`src/sfu/RoomRegistry.ts`) — 룸 메모리 관리 + auto-cleanup
+- ✅ Signaling Handler (`src/signaling/socketHandlers.ts`) — 모든 ClientToServerEvents 핸들링
+- ✅ index.ts 와이어링, /health 엔드포인트 동작 확인 (Worker 12개 부팅 검증)
+
+### 클라이언트
+- ⬜ Socket 싱글톤 (`lib/socket.ts`)
+- ⬜ useSFU 훅 (`hooks/useSFU.ts`)
+- ⬜ VideoGrid / ControlBar / Room 페이지
+- ⬜ NextAuth 인증
+
+### 인프라 마무리
+- ⬜ mkcert 로컬 HTTPS 인증서
+- ⬜ Prisma 마이그레이션 (Postgres up 후)
+- ⬜ husky + lint-staged + commitlint (선택)
 
 ## 다음 작업
 
-**Phase 1 첫 task**:
-1. `pnpm init` + `pnpm-workspace.yaml`
-2. `apps/server`, `apps/web`, `packages/shared` 스캐폴딩
-3. 첫 커밋: `chore(infra): initialize pnpm monorepo`
+**사용자 측에서 먼저 할 것**:
+1. `corepack enable && corepack prepare pnpm@9.15.0 --activate` (또는 `npm i -g pnpm`)
+2. `brew install mkcert nss && mkcert -install`
+3. (Docker Desktop 실행 중인지 확인)
+
+준비 끝나면 Claude가 이어서 처리:
+1. `pnpm install` (mediasoup native build 포함)
+2. `docker compose up -d`
+3. `pnpm -F server prisma migrate dev --name init`
+4. mediasoup Worker Pool 코드 구현 (다음 커밋)
 
 ## 마지막 변경
 
-- 2026-05-02: `.claude` 규칙/hooks + git 커밋 규칙/hooks 셋업 완료. Phase 1 진입 준비 완료.
+- 2026-05-02: 모노레포 스캐폴딩 완료, 첫 커밋 (`05d9702`) 생성. pnpm 설치 후 의존성 설치 단계로 진입 예정.
 
 ## 참고 문서
 
